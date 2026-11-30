@@ -30,6 +30,9 @@ test('strict upstream response and safe redirect handling',async t=>{
  let calls=[];
  globalThis.fetch=async(url,options)=>{calls.push({url,options});return calls.length===1?new Response(null,{status:302,headers:{location:'https://script.googleusercontent.com/macros/echo?test=1'}}):Response.json({ok:true,stored:true,requestId:base.requestId});};
  const r=await onRequest({request:request(payload()),env});assert.equal(r.status,200);assert.equal((await r.json()).stored,true);assert.equal(calls[1].options.method,'GET');assert.equal(calls[1].options.body,undefined);assert.equal(calls[1].options.headers,undefined);
+ assert.equal(calls[1].options.redirect,'manual');
+ calls=[];globalThis.fetch=async(url,options)=>{calls.push({url,options});return new Response(null,{status:302,headers:{location:'https://script.googleusercontent.com/macros/echo?test=1'}});};
+ assert.equal((await onRequest({request:request(payload()),env})).status,502);assert.equal(calls.length,2);
  globalThis.fetch=async()=>{throw Error('network');};assert.equal((await onRequest({request:request(payload()),env})).status,502);
  globalThis.fetch=async()=>Response.json({ok:false,code:'rate_limit'});assert.equal((await onRequest({request:request(payload()),env})).status,429);
 });
