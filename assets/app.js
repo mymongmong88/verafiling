@@ -4,8 +4,34 @@ function syncTheme(){theme?.setAttribute('aria-pressed',String(document.document
 syncTheme();theme?.addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('vf-theme',t)}catch{}syncTheme()});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>{let saved;try{saved=localStorage.getItem('vf-theme')}catch{}if(!saved){document.documentElement.dataset.theme=e.matches?'dark':'light';syncTheme()}});
 const menu=document.querySelector('.menu'),nav=document.querySelector('nav');menu?.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))});nav?.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu?.setAttribute('aria-expanded','false')}));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav?.classList.contains('open')){nav.classList.remove('open');menu?.setAttribute('aria-expanded','false');menu?.focus()}});
-const form=document.querySelector('#inquiry'),box=document.querySelector('#draft-box'),draft=document.querySelector('#draft-content'),status=document.querySelector('#status');
-document.querySelectorAll('[data-service]').forEach(a=>a.addEventListener('click',()=>{document.querySelector('#service').value=a.dataset.service;if(box)box.hidden=true}));
-form?.addEventListener('input',()=>{box.hidden=true});
-form?.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const f=new FormData(form);const svc=document.querySelector('#service').selectedOptions[0].textContent;const body=ko?`안녕하세요, VeraFiling 서비스 견적을 문의합니다.\n\n성함: ${f.get('name')}\n회사명: ${f.get('company')}\n이메일: ${f.get('email')}\n서비스: ${svc}\n\n문의 내용:\n${f.get('message')||'(없음)'}`:`Hello, I would like to request a VeraFiling quote.\n\nName: ${f.get('name')}\nCompany: ${f.get('company')}\nEmail: ${f.get('email')}\nService: ${svc}\n\nMessage:\n${f.get('message')||'(None)'}`;draft.value=body;document.querySelector('#open-email').href='mailto:admin@verafiling.com?subject='+encodeURIComponent('VeraFiling — '+svc)+'&body='+encodeURIComponent(body);box.hidden=false;status.textContent=ko?'아직 전송되지 않았습니다. 이메일 앱에서 내용을 확인하고 직접 보내주세요.':'Not sent yet. Review the draft in your email app and send it there.';draft.focus()});
-document.querySelector('#copy')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(draft.value);status.textContent=ko?'문의 내용을 복사했습니다. 이메일에 붙여넣어 전송하세요.':'Inquiry copied. Paste it into your email and send.'}catch{draft.focus();draft.select();status.textContent=ko?'내용을 선택했습니다. 복사하여 이메일에 붙여넣으세요.':'Text selected. Copy and paste it into your email.'}});
+const form=document.querySelector('#inquiry'),status=document.querySelector('#status');
+if(form){
+  const button=form.querySelector('button[type="submit"]'),label=button.textContent;
+  let busy=false,challenge='',pending=null,confirmed=false;
+  const text={sending:ko?'문의 전송 중입니다…':'Sending your inquiry…',success:ko?'문의가 접수되었습니다. 담당자가 이메일로 답변드리겠습니다.':'Your inquiry has been received. Our team will respond by email.',failure:ko?'접수 여부를 확인하지 못했습니다. 입력 내용은 그대로 유지됩니다. 같은 내용으로 다시 시도하거나 admin.verafiling@gmail.com으로 문의해 주세요.':'We could not confirm receipt. Your entries are preserved. Retry with the same details, or contact admin.verafiling@gmail.com.',rate:ko?'잠시 동안 문의가 여러 번 접수되었습니다. 한 시간 후 다시 시도하거나 이메일로 문의해 주세요.':'Too many inquiries were submitted recently. Please try again in an hour or contact us by email.',refresh:ko?'보안 확인을 갱신했습니다. 잠시 후 다시 보내기를 눌러 주세요.':'The security check was refreshed. Wait a moment, then submit again.'};
+  async function refresh(){const r=await fetch('/api/inquiry',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();if(typeof d.challenge!=='string')throw Error();challenge=d.challenge;}
+  refresh().catch(()=>{});
+  const utm=new URLSearchParams(location.search),source=new URLSearchParams();
+  for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term']){if(utm.has(key))source.set(key,utm.get(key).slice(0,80));}
+  const sourceText=(location.pathname+(source.size?'?'+source.toString():'')).slice(0,500);
+  document.querySelectorAll('[data-service]').forEach(a=>a.addEventListener('click',()=>{if(!busy&&!confirmed)document.querySelector('#service').value=a.dataset.service;}));
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(busy||confirmed||!form.reportValidity())return;
+    const f=new FormData(form),data={};for(const key of ['name','company','email','country','products','service','message','website'])data[key]=String(f.get(key)||'');
+    data.language=ko?'KR':'EN';data.source=sourceText;data.consent=f.get('consent')==='on';
+    const snapshot=JSON.stringify(data);
+    if(!pending||pending.snapshot!==snapshot)pending={snapshot,id:crypto.randomUUID()};
+    data.requestId=pending.id;
+    busy=true;button.disabled=true;button.textContent=text.sending;form.setAttribute('aria-busy','true');status.textContent=text.sending;
+    try{
+      if(!challenge){await refresh();status.textContent=text.refresh;return;}
+      data.challenge=challenge;
+      const r=await fetch('/api/inquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(30000)});
+      const result=await r.json();
+      if(r.ok&&result.ok===true&&result.stored===true&&result.requestId===data.requestId){confirmed=true;status.textContent=text.success;form.querySelectorAll('input,textarea,select').forEach(el=>el.disabled=true);}
+      else if(result.code==='refresh'){await refresh();status.textContent=text.refresh;}
+      else status.textContent=result.code==='rate_limit'?text.rate:text.failure;
+    }catch{status.textContent=text.failure;}
+    finally{busy=false;button.disabled=confirmed;button.textContent=confirmed?(ko?'접수 완료':'Received'):label;form.removeAttribute('aria-busy');status.focus();}
+  });
+}
