@@ -60,7 +60,7 @@ export async function onRequest({request, env}) {
     if ([302,303].includes(response.status)) {
       const location=new URL(response.headers.get('location'),script.href);
       if(location.protocol!=='https:' || location.hostname!=='script.googleusercontent.com' || location.username || location.password) throw Error('redirect');
-      response=await fetch(location.href,{method:'GET',redirect:'error',signal});
+      response=await fetch(location.href,{method:'GET',redirect:'manual',signal});
     }
     if(!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw Error('upstream');
     const result=await readLimited(response);
