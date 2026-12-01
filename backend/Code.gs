@@ -1,6 +1,6 @@
 const HEADERS = ['Submitted At','Name','Company','Email','Country','Service','Number of Products','Message','Language (EN/KR)','Source / UTM','Status','Follow-up Date'];
 const META_HEADERS = ['Request ID','Payload Fingerprint','Notification Status'];
-const SERVICE_NAMES = {'1':'Facility registration','2':'Biennial renewal','3':'Product listing','4':'Registration amendment','5':'Applicability / other'};
+const SERVICE_NAMES = {'1':'Facility registration','2':'Biennial renewal','3':'Product listing','4':'Registration amendment','5':'Other inquiry','6':'Facility Registration — Existing FEI ($395)','7':'Facility Registration — FEI Assistance Included ($490)'};
 function response(data) { return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON); }
 function digest(value,secret) { return Utilities.computeHmacSha256Signature(value,secret).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join(''); }
 function safeCell(value) { const s=String(value == null?'':value); return /^[\s\u0000-\u001f]*[=+\-@]/.test(s)?"'"+s:s; }
@@ -16,7 +16,9 @@ function validateLead(data) {
   if(!Object.prototype.hasOwnProperty.call(SERVICE_NAMES,data.service) || !['EN','KR'].includes(data.language) || data.consent!==true) throw Error('invalid');
   if(typeof data.products!=='string' || !/^(?:|0|[1-9]\d{0,4})$/.test(data.products)) throw Error('invalid');
   if(typeof data.requestId!=='string' || !/^[a-f0-9-]{36}$/.test(data.requestId) || typeof data.ipHash!=='string' || !/^[a-f0-9]{64}$/.test(data.ipHash)) throw Error('invalid');
-  return Object.assign(result,{service:data.service,language:data.language,products:data.products,requestId:data.requestId,ipHash:data.ipHash});
+  const feiStatus=data.feiStatus == null?'not_provided':data.feiStatus;
+  if(['yes','no','unsure','not_applicable','not_provided'].indexOf(feiStatus)===-1 || (data.service==='6' && feiStatus!=='yes') || (data.service==='7' && feiStatus!=='no')) throw Error('invalid');
+  return Object.assign(result,{feiStatus:feiStatus,service:data.service,language:data.language,products:data.products,requestId:data.requestId,ipHash:data.ipHash});
 }
 function leadSheet() {
   const ss=SpreadsheetApp.getActiveSpreadsheet();
@@ -24,10 +26,13 @@ function leadSheet() {
   const sheet=ss.getSheets()[0];
   const headers=sheet.getRange(1,1,1,12).getValues()[0];
   if(HEADERS.some((h,i)=>headers[i]!==h)) throw Error('headers');
-  if(sheet.getMaxColumns()<15) sheet.insertColumnsAfter(sheet.getMaxColumns(),15-sheet.getMaxColumns());
+  if(sheet.getMaxColumns()<16) sheet.insertColumnsAfter(sheet.getMaxColumns(),16-sheet.getMaxColumns());
   const existing=sheet.getRange(1,13,1,3).getValues()[0];
   if(existing.some((h,i)=>h && h!==META_HEADERS[i])) throw Error('metadata');
   sheet.getRange(1,13,1,3).setValues([META_HEADERS]);
+  const feiHeader=sheet.getRange(1,16).getValue();
+  if(feiHeader && feiHeader!=='FEI Status') throw Error('metadata');
+  sheet.getRange(1,16).setValue('FEI Status');
   sheet.hideColumns(13,3);
   return sheet;
 }
@@ -39,7 +44,10 @@ function doPost(e) {
     const props=PropertiesService.getScriptProperties(),secret=props.getProperty('WEBHOOK_SECRET');
     if(!secret || data.token!==secret) return response({ok:false,code:'unauthorized'});
     let lead; try {lead=validateLead(data);} catch {return response({ok:false,code:'invalid'});}
-    const fingerprint=digest(JSON.stringify([lead.name,lead.company,lead.email.toLowerCase(),lead.country,lead.service,lead.products,lead.message,lead.language,lead.source]),secret);
+    const fields=[lead.name,lead.company,lead.email.toLowerCase(),lead.country,lead.service,lead.products,lead.message,lead.language,lead.source];
+    // Preserve fingerprints for clients loaded before the FEI field was introduced.
+    if(lead.feiStatus!=='not_provided') fields.push(lead.feiStatus);
+    const fingerprint=digest(JSON.stringify(fields),secret);
     lock=LockService.getScriptLock();
     if(!lock.tryLock(10000)) return response({ok:false,code:'busy'});
     const sheet=leadSheet(),last=sheet.getLastRow(),now=Date.now();
@@ -59,8 +67,8 @@ function doPost(e) {
     Object.keys(props.getProperties()).filter(k=>k.indexOf('rate:')===0 && !(k.indexOf('rate:h:'+hour+':')===0 || k==='rate:d:'+day)).forEach(k=>props.deleteProperty(k));
     keys.forEach(key=>props.setProperty(key,String(Number(props.getProperty(key)||0)+1)));
     const row=last+1;
-    const values=[new Date(),safeCell(lead.name),safeCell(lead.company),safeCell(lead.email),safeCell(lead.country),SERVICE_NAMES[lead.service],safeCell(lead.products),safeCell(lead.message),lead.language,safeCell(lead.source),'New','',lead.requestId,fingerprint,'Pending'];
-    sheet.getRange(row,1,1,15).setValues([values]);
+    const values=[new Date(),safeCell(lead.name),safeCell(lead.company),safeCell(lead.email),safeCell(lead.country),SERVICE_NAMES[lead.service],safeCell(lead.products),safeCell(lead.message),lead.language,safeCell(lead.source),'New','',lead.requestId,fingerprint,'Pending',{'yes':'Existing FEI','no':'No FEI — assistance needed','unsure':'Not sure','not_applicable':'Not applicable','not_provided':'Not provided (legacy form)'}[lead.feiStatus]];
+    sheet.getRange(row,1,1,16).setValues([values]);
     SpreadsheetApp.flush();
     if(sheet.getRange(row,13).getValue()!==lead.requestId) throw Error('unconfirmed');
     lock.releaseLock(); lock=null;

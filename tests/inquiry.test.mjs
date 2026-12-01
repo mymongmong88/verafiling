@@ -47,3 +47,24 @@ test('Apps Script records EN/KR, New status, and protects formulas',()=>{const h
 test('retries produce one row and one notification, conflicting IDs reject',()=>{const h=scriptHarness();assert.equal(h.post({}).ok,true);assert.equal(h.post({}).ok,true);assert.equal(h.rows.length,2);assert.equal(h.emails(),1);assert.equal(h.post({message:'changed'}).code,'conflict');assert.equal(h.post({requestId:'22222222-1234-1234-1234-123456789abc'}).ok,true);assert.equal(h.rows.length,2);});
 test('script rejects bad token, invalid inputs and applies persistent rate limit',()=>{const h=scriptHarness();assert.equal(h.post({token:'wrong'}).ok,false);assert.equal(h.post({service:'constructor'}).ok,false);for(let i=0;i<3;i++)assert.equal(h.post({requestId:`0000000${i}-1234-1234-1234-123456789abc`,message:'test'+i}).ok,true);assert.equal(h.post({requestId:'00000009-1234-1234-1234-123456789abc',message:'fourth'}).code,'rate_limit');assert.equal(h.rows.length,4);});
 test('notification failure preserves saved lead and is retryable',()=>{const h=scriptHarness();h.fail();assert.equal(h.post({}).stored,true);assert.equal(h.rows[1][14],'Pending');assert.equal(h.post({}).stored,true);assert.equal(h.rows.length,2);});
+test('FEI packages keep service and FEI status aligned at both server layers',()=>{
+ const h=scriptHarness();
+ for(const [service,feiStatus,price] of [['6','yes','$395'],['7','no','$490']]){
+  assert.equal(validate({...base,service,feiStatus}).feiStatus,feiStatus);
+  const result=h.post({service,feiStatus,requestId:service.repeat(8)+'-1234-1234-1234-123456789abc'});
+  assert.equal(result.stored,true);
+  assert(h.rows.at(-1)[5].includes(price));
+  assert.equal(h.rows.at(-1)[15],feiStatus==='yes'?'Existing FEI':'No FEI — assistance needed');
+ }
+ assert.equal(h.rows[0][15],'FEI Status');
+ for(const change of [{service:'6',feiStatus:'no'},{service:'7',feiStatus:'yes'},{service:'6'},{feiStatus:'=1+1'}]){
+  assert.throws(()=>validate({...base,...change}));assert.equal(h.post(change).code,'invalid');
+ }
+});
+test('FEI details participate in idempotency while legacy requests still work',()=>{
+ const h=scriptHarness();assert.equal(h.post({}).stored,true);assert.equal(h.post({}).stored,true);
+ const id='66666666-1234-1234-1234-123456789abc';
+ assert.equal(h.post({requestId:id,feiStatus:'unsure'}).stored,true);
+ assert.equal(h.post({requestId:id,feiStatus:'yes'}).code,'conflict');
+ assert.equal(h.rows.length,3);
+});

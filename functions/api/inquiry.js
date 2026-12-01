@@ -16,10 +16,12 @@ export function validate(data) {
     clean[key] = data[key].trim();
   }
   if (!clean.name || !clean.company || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email) || /[\r\n]/.test(clean.email)) throw Error('invalid');
-  if (!['1','2','3','4','5'].includes(data.service) || !['EN','KR'].includes(data.language) || data.consent !== true) throw Error('invalid');
+  if (!['1','2','3','4','5','6','7'].includes(data.service) || !['EN','KR'].includes(data.language) || data.consent !== true) throw Error('invalid');
   if (typeof data.products !== 'string' || !/^(?:|0|[1-9]\d{0,4})$/.test(data.products)) throw Error('invalid');
   if (typeof data.requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(data.requestId)) throw Error('invalid');
-  return {...clean,service:data.service,language:data.language,products:data.products,requestId:data.requestId,consent:true};
+  const feiStatus=data.feiStatus ?? 'not_provided';
+  if(!['yes','no','unsure','not_applicable','not_provided'].includes(feiStatus) || (data.service==='6' && feiStatus!=='yes') || (data.service==='7' && feiStatus!=='no')) throw Error('invalid');
+  return {...clean,feiStatus,service:data.service,language:data.language,products:data.products,requestId:data.requestId,consent:true};
 }
 async function readLimited(request) {
   if (Number(request.headers.get('content-length')) > MAX_BODY) throw Error('size');

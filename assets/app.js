@@ -14,10 +14,14 @@ if(form){
   const utm=new URLSearchParams(location.search),source=new URLSearchParams();
   for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term']){if(utm.has(key))source.set(key,utm.get(key).slice(0,80));}
   const sourceText=(location.pathname+(source.size?'?'+source.toString():'')).slice(0,500);
-  document.querySelectorAll('[data-service]').forEach(a=>a.addEventListener('click',()=>{if(!busy&&!confirmed)document.querySelector('#service').value=a.dataset.service;}));
+  const service=form.querySelector('#service'),fei=form.querySelector('#feiStatus');
+  function syncFei(){if(service.value==='6')fei.value='yes';else if(service.value==='7')fei.value='no';fei.setCustomValidity('');}
+  service.addEventListener('change',syncFei);
+  fei.addEventListener('change',()=>{fei.setCustomValidity('');if(service.value==='6'||service.value==='7'){if(fei.value==='yes')service.value='6';else if(fei.value==='no')service.value='7';else service.value='5';}});
+  document.querySelectorAll('[data-service]').forEach(a=>a.addEventListener('click',()=>{if(!busy&&!confirmed){service.value=a.dataset.service;syncFei();}}));
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy||confirmed||!form.reportValidity())return;
-    const f=new FormData(form),data={};for(const key of ['name','company','email','country','products','service','message','website'])data[key]=String(f.get(key)||'');
+    const f=new FormData(form),data={};for(const key of ['name','company','email','country','products','service','feiStatus','message','website'])data[key]=String(f.get(key)||'');
     data.language=ko?'KR':'EN';data.source=sourceText;data.consent=f.get('consent')==='on';
     const snapshot=JSON.stringify(data);
     if(!pending||pending.snapshot!==snapshot)pending={snapshot,id:crypto.randomUUID()};
