@@ -44,3 +44,10 @@ Run `node --test tests/*.test.mjs`. Static preview: `python3 -m http.server 8766
 Launch verification requires live EN/KR submissions, one row on retry, New status, UTM/language values, error handling without false success, formula safety, and notification delivery. Use clearly labelled TEST rows and synthetic information.
 
 Existing prices ($395 / $295 / $175 and extras) remain draft figures, not newly approved pricing. Obtain final owner approval before advertising them as final. Preserve Cloudflare Email Routing MX/SPF/DKIM records.
+
+### FEI packages (November 30, 2026)
+Facility registration uses service IDs `6` (existing FEI, $395) and `7` (FEI assistance included, $490). IDs `1` and `4` remain accepted for older loaded forms; renewal `2`, listing `3`, other `5` retain compatibility. The server requires `yes` for package `6` and `no` for package `7`. The form offers `unsure` and `not_applicable` for other inquiries.
+
+The existing first twelve sheet columns and hidden M:O metadata are preserved. P is appended as **FEI Status**; a conflicting existing header fails closed. Old clients without the field retain their existing retry fingerprint. Deploy the updated Apps Script version **before** publishing the new form/API. No new credentials or permission scopes are needed.
+
+FDA sources checked November 30, 2026: [MoCRA registration and listing](https://www.fda.gov/cosmetics/registration-listing-cosmetic-product-facilities-and-products) and [FEI Portal FAQ](https://www.accessdata.fda.gov/scripts/feiportal/index.cfm?action=common.faq). Check an existing FEI first using the facility name/address. FDA's FAQ directs requests to feiportal@fda.hhs.gov with facility identity, address, designated contact, activities, agency representation and relevant prior identifiers. FEI assignment precedes registration; neither assignment nor processing time is guaranteed. The $95 package difference is a private assistance fee, not an FDA fee. Renewal and product listing prices are unchanged and remain provisional.
