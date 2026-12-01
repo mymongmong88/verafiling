@@ -43,7 +43,7 @@ Run `node --test tests/*.test.mjs`. Static preview: `python3 -m http.server 8766
 
 Launch verification requires live EN/KR submissions, one row on retry, New status, UTM/language values, error handling without false success, formula safety, and notification delivery. Use clearly labelled TEST rows and synthetic information.
 
-Existing prices ($395 / $295 / $175 and extras) remain draft figures, not newly approved pricing. Obtain final owner approval before advertising them as final. Preserve Cloudflare Email Routing MX/SPF/DKIM records.
+Facility registration packages are approved at $395 (existing FEI) and $490 (FEI assistance included). Renewal ($295), product listing ($175), and other extra-service prices remain provisional. Preserve Cloudflare Email Routing MX/SPF/DKIM records.
 
 ### FEI packages (November 30, 2026)
 Facility registration uses service IDs `6` (existing FEI, $395) and `7` (FEI assistance included, $490). IDs `1` and `4` remain accepted for older loaded forms; renewal `2`, listing `3`, other `5` retain compatibility. The server requires `yes` for package `6` and `no` for package `7`. The form offers `unsure` and `not_applicable` for other inquiries.
