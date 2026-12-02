@@ -14,14 +14,18 @@ if(form){
   const utm=new URLSearchParams(location.search),source=new URLSearchParams();
   for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term']){if(utm.has(key))source.set(key,utm.get(key).slice(0,80));}
   const sourceText=(location.pathname+(source.size?'?'+source.toString():'')).slice(0,500);
-  const service=form.querySelector('#service'),fei=form.querySelector('#feiStatus');
+  const service=form.querySelector('#service'),fei=form.querySelector('#feiStatus'),plan=form.querySelector('#requestPlan'),agentRequest=form.querySelector('#agentRequest');
   function syncFei(){if(service.value==='6')fei.value='yes';else if(service.value==='7')fei.value='no';fei.setCustomValidity('');}
-  service.addEventListener('change',syncFei);
-  fei.addEventListener('change',()=>{fei.setCustomValidity('');if(service.value==='6'||service.value==='7'){if(fei.value==='yes')service.value='6';else if(fei.value==='no')service.value='7';else service.value='5';}});
-  document.querySelectorAll('[data-service]').forEach(a=>a.addEventListener('click',()=>{if(!busy&&!confirmed){service.value=a.dataset.service;syncFei();}}));
+  service.addEventListener('change',()=>{syncFei();if(!['6','7'].includes(service.value))plan.value='individual';});
+  plan.addEventListener('change',()=>{if(plan.value==='bundle'){service.value=fei.value==='no'?'7':'6';syncFei();}});
+  fei.addEventListener('change',()=>{fei.setCustomValidity('');if(service.value==='6'||service.value==='7'){if(fei.value==='yes')service.value='6';else if(fei.value==='no')service.value='7';else {service.value='5';plan.value='individual';}}});
+  document.querySelectorAll('[data-service]').forEach(a=>a.addEventListener('click',()=>{if(!busy&&!confirmed){service.value=a.dataset.service;plan.value=a.dataset.plan||'individual';agentRequest.value=a.dataset.agent||'no';syncFei();}}));
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(busy||confirmed||!form.reportValidity())return;
     const f=new FormData(form),data={};for(const key of ['name','company','email','country','products','service','feiStatus','message','website'])data[key]=String(f.get(key)||'');
+    const planLabel=plan.value==='bundle'?(data.service==='7'?'Registration + first listing, FEI assistance included ($620)':'Registration + first listing, existing FEI ($525)'):'Individual service';
+    const agentLabel=agentRequest.value==='yes'?'Requested ($295/facility/year)':agentRequest.value==='unsure'?'Please advise':'Not requested';
+    data.message='[Requested plan: '+planLabel+']\n[U.S. Agent: '+agentLabel+']\n'+data.message;
     data.language=ko?'KR':'EN';data.source=sourceText;data.consent=f.get('consent')==='on';
     const snapshot=JSON.stringify(data);
     if(!pending||pending.snapshot!==snapshot)pending={snapshot,id:crypto.randomUUID()};
