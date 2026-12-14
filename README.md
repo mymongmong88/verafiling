@@ -14,7 +14,7 @@ Cloudflare Pages project `verafiling`, production branch `main`, framework None,
 
 ## Repository structure
 
-- `index.html`: root landing page; retained for visitors opening the bare domain.
+- `_redirects`: permanently redirects the bare domain path to `/ko/`. Use extensionless privacy and terms URLs in links and metadata.
 - `en/`, `ko/`: English and Korean pages, privacy notices, and service information.
 - `assets/`: shared styles, scripts, logos, and browser icons; both logo themes are used.
 - `functions/`: Cloudflare inquiry endpoint.
